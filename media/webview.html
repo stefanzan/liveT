@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Custom Editor</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        padding: 0px 20px 20px 20px;
+      }
+      #contentDisplay {
+        border: 1px solid #ccc;
+        padding: 10px;
+        margin-top: 20px;
+        white-space: pre-wrap;
+        position: relative; /* Ensure the context-menu is positioned relative to this container */
+      }
+      .context-menu {
+        position: absolute;
+        display: none;
+        background: white;
+        border: 1px solid #ccc;
+        box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.2);
+        z-index: 1000;
+        padding: 0;
+        margin: 0;
+      }
+      .context-menu button {
+        display: block;
+        padding: 8px;
+        width: 100%;
+        border: none;
+        background: none;
+        text-align: left;
+        cursor: pointer;
+      }
+      .context-menu button:hover {
+        background: #eee;
+      }
+      #customDialog {
+        display: none;
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: white;
+        border: 1px solid #ccc;
+        box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.2);
+        padding: 20px;
+        z-index: 1001;
+      }
+      #customDialog input {
+        width: 100%;
+        margin-bottom: 10px;
+      }
+      #customDialog textarea {
+        width: 100%;
+        height: 100px;
+        margin-bottom: 10px;
+      }
+      #customDialog button {
+        margin-right: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <div>
+      <button id="forward">Forward</button>
+      <button id="backward">Backward</button>
+    </div>
+    <div id="contentDisplay"></div>
+    <div id="contextMenu" class="context-menu">
+      <button id="insertTextBefore">Insert Before</button>
+      <button id="insertTextAfter">Insert After</button>
+      <button id="deleteText">Delete</button>
+      <button id="replaceText">Replace</button>
+    </div>
+    <div id="customDialog">
+      <textarea id="inputField" placeholder="Enter text"></textarea>
+      <!-- <input type="text" id="inputField" placeholder="Enter text" /> -->
+      <button id="confirmBtn">OK</button>
+      <button id="cancelBtn">Cancel</button>
+    </div>
+    <script>
+      document.getElementById("forward").addEventListener("click", () => {
+        vscode.postMessage({ command: "forward" });
+      });
+      document.getElementById("backward").addEventListener("click", () => {
+        vscode.postMessage({ command: "backward" });
+      });
+      const vscode = acquireVsCodeApi();
+      const contentDisplay = document.getElementById("contentDisplay");
+      const contextMenu = document.getElementById("contextMenu");
+      const inputField = document.getElementById("inputField");
+
+      let currentSelection = "";
+      let startOffset = -1;
+      let endOffset = -1;
+
+      function showContextMenu(x, y) {
+        contextMenu.style.left = `${x}px`;
+        contextMenu.style.top = `${y}px`;
+        contextMenu.style.display = "block";
+      }
+
+      function hideContextMenu() {
+        contextMenu.style.display = "none";
+      }
+
+      function showCustomDialog() {
+        customDialog.style.display = "block";
+        inputField.focus();
+      }
+
+      function hideCustomDialog() {
+        customDialog.style.display = "none";
+      }
+
+      contentDisplay.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        const selection = window.getSelection();
+        if (selection.toString()) {
+          currentSelection = selection.toString();
+          const range = selection.getRangeAt(0);
+          startOffset = range.startOffset;
+          endOffset = range.endOffset;
+
+          const rect = selection.getRangeAt(0).getBoundingClientRect();
+          const contentRect = contentDisplay.getBoundingClientRect();
+          const offsetX = rect.right + 5;
+          const offsetY = rect.top;
+          showContextMenu(offsetX, offsetY);
+        }
+      });
+
+      document.getElementById("deleteText").addEventListener("click", () => {
+        // Hide context menu
+        hideContextMenu();
+
+        // Get the user's selection
+        const selection = window.getSelection();
+        if (!selection.rangeCount) {
+          console.error("No text selected.");
+          return;
+        }
+
+        const range = selection.getRangeAt(0);
+        const selectedText = selection.toString();
+
+        // Get the content of contentDisplay
+        const contentElement = document.getElementById("contentDisplay");
+        const content = contentElement.textContent;
+
+        // Extract the range's start and end positions
+        const startOffset = range.startOffset;
+        const endOffset = range.endOffset;
+
+        // Find the index positions for the selected text
+        const contentBeforeSelection = content.slice(0, startOffset);
+        const startIndex = contentBeforeSelection.length;
+
+        // Ensure that selectedText exists and is at the correct position
+        if (
+          content.slice(startIndex, startIndex + selectedText.length) !==
+          selectedText
+        ) {
+          console.error("Selected text does not match content.");
+          return;
+        }
+
+        // Remove the selected text from the content
+        const updatedContent =
+          content.slice(0, startIndex) +
+          content.slice(startIndex + selectedText.length);
+
+        // Update contentDisplay with the modified content
+        contentElement.textContent = updatedContent;
+
+        // Send the updated content to the extension
+        vscode.postMessage({
+          command: "delete",
+          str: selectedText,
+          position: startIndex
+        });
+
+        // Clear the selection
+        selection.removeAllRanges();
+      });
+
+      document
+        .getElementById("insertTextBefore")
+        .addEventListener("click", () => {
+          hideContextMenu();
+          currentCommand = "insertTextBefore";
+          showCustomDialog();
+        });
+
+      document
+        .getElementById("insertTextAfter")
+        .addEventListener("click", () => {
+          hideContextMenu();
+          currentCommand = "insertTextAfter";
+          showCustomDialog();
+        });
+
+      document.getElementById("replaceText").addEventListener("click", () => {
+        hideContextMenu();
+        currentCommand = "replace";
+        showCustomDialog();
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!contextMenu.contains(e.target)) {
+          hideContextMenu();
+        }
+      });
+
+      document.getElementById("confirmBtn").addEventListener("click", () => {
+        const text = inputField.value;
+        if (text !== "") {
+          if (
+            currentCommand === "insertTextBefore" ||
+            currentCommand === "insertTextAfter"
+          ) {
+            insertText(text);
+          } else if (currentCommand === "replace") {
+            replaceText(text);
+          }
+          hideCustomDialog();
+          document.getElementById("inputField").value = "";
+        }
+      });
+
+      function insertText(textToInsert) {
+        // Get the content of contentDisplay
+        const contentElement = document.getElementById("contentDisplay");
+        let content = contentElement.textContent;
+        const contentBeforeSelection = content.slice(0, startOffset);
+        const startIndex = contentBeforeSelection.length;
+
+        // Ensure the selected text matches
+        if (
+          content.slice(startIndex, startIndex + currentSelection.length) !==
+          currentSelection
+        ) {
+          console.error("Selected text does not match content.");
+          return;
+        }
+
+        let updatedContent;
+        if (currentCommand === "insertTextBefore") {
+          // Insert text before the selected text
+          updatedContent =
+            content.slice(0, startIndex) +
+            textToInsert +
+            content.slice(startIndex);
+        } else if (currentCommand === "insertTextAfter") {
+          // Insert text after the selected text
+          updatedContent =
+            content.slice(0, startIndex + currentSelection.length) +
+            textToInsert +
+            content.slice(startIndex + currentSelection.length);
+        }
+
+        // Update contentDisplay with the modified content
+        contentElement.textContent = updatedContent;
+
+        // Send the updated content to the extension
+        vscode.postMessage({
+          command: "insert",
+          str: textToInsert,
+          position: currentCommand === "insertTextBefore" ? startIndex: startIndex + currentSelection.length,
+        });
+
+        startOffset = -1;
+        endOffset = -1;
+      }
+
+      function replaceText(newText) {
+        const contentElement = document.getElementById("contentDisplay");
+        let content = contentElement.textContent;
+        const contentBeforeSelection = content.slice(0, startOffset);
+        const startIndex = contentBeforeSelection.length;
+        if (
+          content.slice(startIndex, startIndex + currentSelection.length) !==
+          currentSelection
+        ) {
+          console.error("Selected text does not match content.");
+          return;
+        }
+        const updatedContent =
+          content.slice(0, startIndex) +
+          newText +
+          content.slice(startIndex + currentSelection.length);
+        contentElement.textContent = updatedContent;
+        vscode.postMessage({
+          command: "replace",
+          str1: currentSelection,
+          str2: newText,
+          position: startIndex
+        });
+        startOffset = -1;
+        endOffset = -1;
+      }
+
+      cancelBtn.addEventListener("click", () => {
+        hideCustomDialog();
+        inputField.value = "";
+      });
+
+      window.addEventListener("message", (event) => {
+        const message = event.data;
+        if (message.command === "forwardText") {
+          document.getElementById("contentDisplay").textContent =
+            message.content;
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,35 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "compile",
+      "type": "shell",
+      "command": "npm",
+      "args": ["run", "compile"],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": ["$tsc"],
+      "detail": "Compile TypeScript files"
+    },
+    {
+      "label": "watch:esbuild",
+      "type": "shell",
+      "command": "node",
+      "args": ["esbuild.js", "--watch"],
+      "isBackground": true,
+      "problemMatcher": ["$tsc"],
+      "detail": "Run esbuild in watch mode"
+    },
+    {
+      "label": "watch:tsc",
+      "type": "shell",
+      "command": "tsc",
+      "args": ["--noEmit", "--watch"],
+      "isBackground": true,
+      "problemMatcher": ["$tsc-watch"],
+      "detail": "Watch TypeScript files"
+    }
+  ]
+}
