@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import * as path from "path";
 import * as fs from "fs";
+import * as BiEval from "bit2";
 
 // Define types for operations
 export type UpdateOperation =
@@ -10,10 +11,12 @@ export type UpdateOperation =
   | { type: "bulk"; operations: UpdateOperation[] }
   | { type: "id" };
 
-
 let operations: UpdateOperation[] = [];
 
-function createWebviewPanel(context: vscode.ExtensionContext, editor:vscode.TextEditor) {
+function createWebviewPanel(
+  context: vscode.ExtensionContext,
+  editor: vscode.TextEditor
+) {
   const panel = vscode.window.createWebviewPanel(
     "Output",
     "Output Editor",
@@ -31,24 +34,35 @@ function createWebviewPanel(context: vscode.ExtensionContext, editor:vscode.Text
   panel.webview.html = htmlContent;
 
   // Send the content of the left editor to the webview
-  const sendContentToWebview = () => {
+  const forwardEvaluation = () => {
     if (editor) {
       const content = editor.document.getText();
+      const result = BiEval.forward(content);
       panel.webview.postMessage({
         command: "forwardText",
-        content: content,
+        content: result,
       });
     }
   };
 
+  const backwardUpdate = () => {
+    console.log("updateOps:", operations);
+    let updateOp = {type:'bulk', operations: operations} as UpdateOperation;
+    const content = editor.document.getText();
+    console.log("content:\n", content);
+    BiEval.backward(content, updateOp).forEach(result => {
+      console.log("updated:\n", result);
+    })
+    operations = [];
+  }
+
   panel.webview.onDidReceiveMessage(async (message) => {
     switch (message.command) {
-      case "forward": 
-        sendContentToWebview();
+      case "forward":
+        forwardEvaluation();
         break;
       case "backward":
-        // reset operations
-        operations = [];
+        backwardUpdate();
         break;
       case "delete": {
         let str = message.str;
@@ -63,15 +77,16 @@ function createWebviewPanel(context: vscode.ExtensionContext, editor:vscode.Text
         operations.push({ type: "insert", str, position });
         break;
       }
-     case "replace": {
-        const str1 = message.oldText;
-        const str2 = message.newText;
-        const position = message.position
+      case "replace": {
+        console.log("message: ",message);
+        const str1 = message.str1;
+        const str2 = message.str2;
+        const position = message.position;
         operations.push({
           type: "replace",
           str1,
           str2,
-          position
+          position,
         });
         break;
       }
@@ -119,7 +134,7 @@ export function activate(context: vscode.ExtensionContext) {
       if (leftEditor) {
         createWebviewPanel(context, leftEditor);
       } else {
-        vscode.window.showErrorMessage('No active editor found');
+        vscode.window.showErrorMessage("No active editor found");
       }
     })
   );
