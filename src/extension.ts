@@ -42,6 +42,8 @@ function createWebviewPanel(
         command: "forwardText",
         content: result,
       });
+      // in case backward failed.
+      operations=[];
     }
   };
 
@@ -50,11 +52,27 @@ function createWebviewPanel(
     let updateOp = {type:'bulk', operations: operations} as UpdateOperation;
     const content = editor.document.getText();
     console.log("content:\n", content);
-    BiEval.backward(content, updateOp).forEach(result => {
-      console.log("updated:\n", result);
-    })
+    let resultList = BiEval.backward(content, updateOp).map((result, index) => {
+      return result;
+    });
+    let joinedResult = resultList.join("\n******************************\n");
+    const document = editor.document;
+    const entireRange = new vscode.Range(
+        document.positionAt(0), 
+        document.positionAt(document.getText().length)
+    );
+
+    editor.edit(editBuilder => {
+        editBuilder.replace(entireRange, joinedResult);
+    }).then(success => {
+        if (success) {
+            vscode.window.showInformationMessage('Template has been updated.');
+        } else {
+            vscode.window.showErrorMessage('Failed to update the template.');
+        }
+    });
     operations = [];
-  }
+  };
 
   panel.webview.onDidReceiveMessage(async (message) => {
     switch (message.command) {
@@ -92,35 +110,6 @@ function createWebviewPanel(
       }
     }
 
-    // Apply the operations to the document (example logic)
-    // const edit = new vscode.WorkspaceEdit();
-    // operations.forEach((op) => {
-    //   switch (op.type) {
-    //     case "insert":
-    //       edit.insert(
-    //         document.uri,
-    //         new vscode.Position(0, op.position),
-    //         op.str
-    //       );
-    //       break;
-    //     case "delete":
-    //       const deleteRange = new vscode.Range(
-    //         new vscode.Position(0, op.position),
-    //         new vscode.Position(0, op.position + op.str.length)
-    //       );
-    //       edit.delete(document.uri, deleteRange);
-    //       break;
-    //     case "replace":
-    //       const replaceRange = new vscode.Range(
-    //         new vscode.Position(0, op.position),
-    //         new vscode.Position(0, op.position + op.str1.length)
-    //       );
-    //       edit.replace(document.uri, replaceRange, op.str2);
-    //       break;
-    //   }
-    // });
-
-    // await vscode.workspace.applyEdit(edit);
   });
 }
 
