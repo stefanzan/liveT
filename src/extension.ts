@@ -77,10 +77,20 @@ function createWebviewPanel(
   panel.webview.onDidReceiveMessage(async (message) => {
     switch (message.command) {
       case "forward":
-        forwardEvaluation();
+        try {
+          forwardEvaluation();
+        } catch (error) {
+          const typedError = error as Error;
+          vscode.window.showErrorMessage(typedError.message);
+        }
         break;
       case "backward":
-        backwardUpdate();
+        try {
+          backwardUpdate();
+        } catch (error) {
+          const typedError = error as Error;
+          vscode.window.showErrorMessage(typedError.message);
+        }
         break;
       case "delete": {
         let str = message.str;

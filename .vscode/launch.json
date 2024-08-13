@@ -6,7 +6,7 @@
       "request": "launch",
       "name": "Launch Extension",
       "args": ["--extensionDevelopmentPath=${workspaceFolder}"],
-      "outFiles": ["${workspaceFolder}/dist/**/*.js"],
+      "outFiles": ["${workspaceFolder}/dist/**/*.js", "${workspaceFolder}/node_modules/**/*.js"],
       "preLaunchTask": "compile",
       "runtimeExecutable": "${execPath}"
     }
