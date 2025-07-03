@@ -37,7 +37,10 @@ function createWebviewPanel(
   const forwardEvaluation = () => {
     if (editor) {
       const content = editor.document.getText();
+      const start = process.hrtime();
       const result = BiEval.forward(content);
+      const end = process.hrtime(start);
+      console.log(`Fwd: ${end[0]} 秒, ${end[1] / 1000000} 毫秒`);
       panel.webview.postMessage({
         command: "forwardText",
         content: result,
@@ -52,9 +55,12 @@ function createWebviewPanel(
     let updateOp = {type:'bulk', operations: operations} as UpdateOperation;
     const content = editor.document.getText();
     console.log("content:\n", content);
+    const start = process.hrtime();
     let resultList = BiEval.backward(content, updateOp).map((result, index) => {
       return result;
     });
+    const end = process.hrtime(start);
+    console.log(`Bwd: ${end[0]} 秒, ${end[1] / 1000000} 毫秒`);
     let joinedResult = resultList.join("\n******************************\n");
     const document = editor.document;
     const entireRange = new vscode.Range(
