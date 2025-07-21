@@ -11,6 +11,21 @@ export type UpdateOperation =
   | { type: "bulk"; operations: UpdateOperation[] }
   | { type: "id" };
 
+function toString(op: UpdateOperation): string {
+  switch (op.type) {
+    case "insert":
+      return `{type:"insert", str:"${op.str}", position:${op.position}}`;
+    case "delete":
+      return `{type:"delete", str:"${op.str}", position:${op.position}}`;
+    case "replace":
+      return `{type:"replace", str1:"${op.str1}", str2:"${op.str2}", position:${op.position}}`;
+    case "bulk":
+      return `Bulk operation with ${op.operations.length} operations`;
+    case "id":
+      return "ID operation";
+  }
+}
+
 let operations: UpdateOperation[] = [];
 
 function createWebviewPanel(
@@ -101,14 +116,18 @@ function createWebviewPanel(
       case "delete": {
         let str = message.str;
         let position = message.position;
-        operations.push({ type: "delete", str, position });
+        let op = { type: "delete", str, position } as UpdateOperation;
+        operations.push(op);
+        console.log(toString(op));
         break;
       }
       case "insert": {
         console.log("insert:", message);
         let str = message.str;
         let position = message.position;
-        operations.push({ type: "insert", str, position });
+        let op = { type: "insert", str, position } as UpdateOperation;
+        operations.push(op);
+        console.log(toString(op));
         break;
       }
       case "replace": {
@@ -116,12 +135,9 @@ function createWebviewPanel(
         const str1 = message.str1;
         const str2 = message.str2;
         const position = message.position;
-        operations.push({
-          type: "replace",
-          str1,
-          str2,
-          position,
-        });
+        const op = { type: "replace", str1, str2, position } as UpdateOperation;
+        operations.push(op);
+        console.log(toString(op));
         break;
       }
     }
@@ -131,6 +147,12 @@ function createWebviewPanel(
 
 // Activation function
 export function activate(context: vscode.ExtensionContext) {
+  console.log('>>> Debug Start');
+  try {
+    console.log('execArgv:', JSON.stringify(process.execArgv));
+  } catch (e) {
+    console.log('Error printing execArgv:', e);
+  }
   console.log('Congratulations, your extension "liveT" is now active!');
 
   context.subscriptions.push(

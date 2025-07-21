@@ -5,16 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Custom Editor</title>
     <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100vh;
+      }
       body {
         font-family: Arial, sans-serif;
         padding: 0px 20px 20px 20px;
+        display: flex;
+        flex-direction: column;
+      }
+      body > div:first-child {
+        flex: 0 0 auto;
+        padding: 10px;
       }
       #contentDisplay {
-        border: 1px solid #ccc;
+        flex: 1 1 auto;
+        overflow-y: auto;
         padding: 10px;
-        margin-top: 20px;
+        border-top: 1px solid #ccc;
+        background: #f9f9f9;
         white-space: pre-wrap;
-        position: relative; /* Ensure the context-menu is positioned relative to this container */
       }
       .context-menu {
         position: absolute;
@@ -181,7 +194,7 @@
         vscode.postMessage({
           command: "delete",
           str: selectedText,
-          position: startIndex
+          position: startIndex,
         });
 
         // Clear the selection
@@ -270,7 +283,10 @@
         vscode.postMessage({
           command: "insert",
           str: textToInsert,
-          position: currentCommand === "insertTextBefore" ? startIndex: startIndex + currentSelection.length,
+          position:
+            currentCommand === "insertTextBefore"
+              ? startIndex
+              : startIndex + currentSelection.length,
         });
 
         startOffset = -1;
@@ -298,7 +314,7 @@
           command: "replace",
           str1: currentSelection,
           str2: newText,
-          position: startIndex
+          position: startIndex,
         });
         startOffset = -1;
         endOffset = -1;
